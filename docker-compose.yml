@@ -1,0 +1,85 @@
+services:
+  sonarqube:
+    image: sonarqube-custom:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.sonar
+    container_name: sonarqube
+    depends_on:
+      - db
+    networks:
+      - sonarqube_network
+      - monitoramento
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_logs:/opt/sonarqube/logs
+
+  db:
+    image: postgres:13
+    container_name: postgres
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+    networks:
+      - sonarqube_network
+    volumes:
+      - sonar_db:/var/lib/postgresql
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./prometheus_data:/prometheus/data
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus/data'
+    ports:
+      - "9090:9090"
+    depends_on:
+      - sonarqube
+    restart: unless-stopped
+    networks:
+      - monitoramento
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    volumes:
+      - grafana_lib:/var/lib/grafana
+      - grafana_etc:/etc/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - monitoramento
+
+networks:
+  sonarqube_network:
+    name: sonarqube_network
+    driver: bridge
+  monitoramento:
+    name: monitoramento
+    driver: bridge
+volumes:
+  sonar_data:
+    name: sonar_data
+  sonar_logs:
+    name: sonar_logs
+  sonar_db:
+    name: sonar_db
+  # prometheus_data:
+  #   name: prometheus_data
+  grafana_lib:
+    name: grafana_lib
+  grafana_etc:
+    name: grafana_etc

@@ -1,0 +1,9 @@
+FROM sonarqube:lts-community
+
+USER root
+
+# Copia a pasta extensions completa
+COPY extensions /opt/sonarqube/extensions
+RUN chmod +x "/opt/sonarqube/extensions/plugins/sonar-prometheus-exporter-1.0.0-SNAPSHOT.jar"
+
+USER sonarqube
